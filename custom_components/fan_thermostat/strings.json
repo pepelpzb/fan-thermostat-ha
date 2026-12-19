@@ -1,0 +1,72 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configure Fan Thermostat",
+        "description": "Select the 6-speed fan and sensors to calculate the feels-like temperature.",
+        "data": {
+          "name": "Thermostat name",
+          "fan_entity": "Fan",
+          "temp_sensor": "Indoor temperature sensor",
+          "humidity_sensor": "Indoor humidity sensor",
+          "aqi_sensor": "Air quality sensor (PM2.5)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This fan is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Reconfigure Fan Thermostat",
+        "description": "Update the fan or sensors linked to this thermostat.",
+        "data": {
+          "fan_entity": "Fan",
+          "temp_sensor": "Indoor temperature sensor",
+          "humidity_sensor": "Indoor humidity sensor",
+          "aqi_sensor": "Air quality sensor (PM2.5)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "fan_thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "none": "None",
+              "sleep": "Sleep"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "feels_like": {
+        "name": "Feels-like temperature"
+      }
+    },
+    "number": {
+      "night_max_speed": {
+        "name": "Night max speed"
+      },
+      "hysteresis": {
+        "name": "Hysteresis"
+      }
+    },
+    "select": {
+      "timer": {
+        "name": "Timer",
+        "state": {
+          "off": "Off",
+          "1h": "1 hour",
+          "2h": "2 hours",
+          "4h": "4 hours"
+        }
+      }
+    }
+  }
+}

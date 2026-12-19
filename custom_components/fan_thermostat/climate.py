@@ -3,12 +3,15 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from homeassistant.components.climate import (
+    ATTR_TARGET_TEMP_HIGH,
+    ATTR_TARGET_TEMP_LOW,
     ClimateEntity,
     ClimateEntityFeature,
+    HVACAction,
     HVACMode,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
+from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
@@ -66,13 +69,18 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         self._aqi_id = conf[CONF_AQI_SENSOR]
 
         self._hvac_mode = HVACMode.OFF
+        self._hvac_action = HVACAction.OFF
         self._preset_mode = PRESET_NONE
-        self._target_temp = 24.0
+
+        # Rango de confort por defecto: entre 21.0 °C y 25.0 °C
+        self._target_temp_low = 21.0
+        self._target_temp_high = 25.0
+
         self._current_feels_like = None
         self._is_running = False
-
         self._current_speed = 0
         self._current_direction = "off"
+        self._active_direction = None
         self._last_temp = None
         self._last_hum = None
         self._last_pm25 = None
@@ -83,11 +91,16 @@ class FanThermostat(ClimateEntity, RestoreEntity):
 
     @property
     def hvac_modes(self):
-        return [HVACMode.OFF, HVACMode.COOL, HVACMode.HEAT]
+        """Solo dos posiciones: Apagado y Automático."""
+        return [HVACMode.OFF, HVACMode.AUTO]
 
     @property
     def hvac_mode(self):
         return self._hvac_mode
+
+    @property
+    def hvac_action(self):
+        return self._hvac_action
 
     @property
     def preset_modes(self):
@@ -99,8 +112,9 @@ class FanThermostat(ClimateEntity, RestoreEntity):
 
     @property
     def supported_features(self):
+        """Habilita el selector doble de rango de temperatura (mínima y máxima)."""
         return (
-            ClimateEntityFeature.TARGET_TEMPERATURE
+            ClimateEntityFeature.TARGET_TEMPERATURE_RANGE
             | ClimateEntityFeature.PRESET_MODE
             | ClimateEntityFeature.TURN_OFF
             | ClimateEntityFeature.TURN_ON
@@ -111,8 +125,14 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         return self._current_feels_like
 
     @property
-    def target_temperature(self):
-        return self._target_temp
+    def target_temperature_low(self):
+        """Límite inferior del rango (por debajo invierte el giro para calentar)."""
+        return self._target_temp_low
+
+    @property
+    def target_temperature_high(self):
+        """Límite superior del rango (por encima gira normal para refrescar)."""
+        return self._target_temp_high
 
     @property
     def target_temperature_step(self):
@@ -135,12 +155,16 @@ class FanThermostat(ClimateEntity, RestoreEntity):
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
 
-        # Restaurar estado previo tras reinicio de Home Assistant
         if (last_state := await self.async_get_last_state()) is not None:
-            if last_state.state in (HVACMode.OFF, HVACMode.COOL, HVACMode.HEAT):
+            if last_state.state in (HVACMode.OFF, HVACMode.AUTO):
                 self._hvac_mode = HVACMode(last_state.state)
-            if (target := last_state.attributes.get(ATTR_TEMPERATURE)) is not None:
-                self._target_temp = float(target)
+            elif last_state.state in (HVACMode.COOL, HVACMode.HEAT):
+                self._hvac_mode = HVACMode.AUTO
+
+            if (low := last_state.attributes.get(ATTR_TARGET_TEMP_LOW)) is not None:
+                self._target_temp_low = float(low)
+            if (high := last_state.attributes.get(ATTR_TARGET_TEMP_HIGH)) is not None:
+                self._target_temp_high = float(high)
             if (preset := last_state.attributes.get("preset_mode")) in (PRESET_NONE, PRESET_SLEEP):
                 self._preset_mode = preset
 
@@ -165,7 +189,6 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         )
         self._calculate_feels_like()
         await self._async_control_fan()
-
     @callback
     def _async_settings_updated(self):
         self.async_write_ha_state()
@@ -182,7 +205,7 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         timer_end = entry_data.get("timer_end")
         if timer_end and datetime.now(timezone.utc) >= timer_end:
             entry_data["timer_end"] = None
-            entry_data["timer_option"] = "Off"
+            entry_data["timer_option"] = "off"
             await self.async_set_hvac_mode(HVACMode.OFF)
 
     def _calculate_feels_like(self):
@@ -219,6 +242,7 @@ class FanThermostat(ClimateEntity, RestoreEntity):
     async def async_set_hvac_mode(self, hvac_mode: HVACMode):
         self._hvac_mode = hvac_mode
         self._is_running = False
+        self._active_direction = None
         await self._async_control_fan()
         self.async_write_ha_state()
 
@@ -228,58 +252,101 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         self.async_write_ha_state()
 
     async def async_set_temperature(self, **kwargs):
-        if (temp := kwargs.get(ATTR_TEMPERATURE)) is not None:
-            self._target_temp = temp
-            await self._async_control_fan()
-            self.async_write_ha_state()
+        """Actualiza los límites inferior y superior del rango de temperatura."""
+        low = kwargs.get(ATTR_TARGET_TEMP_LOW)
+        high = kwargs.get(ATTR_TARGET_TEMP_HIGH)
+
+        if low is not None:
+            self._target_temp_low = float(low)
+        if high is not None:
+            self._target_temp_high = float(high)
+
+        # Garantizar que el límite inferior nunca supere al superior
+        if self._target_temp_low > self._target_temp_high:
+            if low is not None:
+                self._target_temp_high = self._target_temp_low
+            else:
+                self._target_temp_low = self._target_temp_high
+
+        await self._async_control_fan()
+        self.async_write_ha_state()
+
+    async def _async_stop_fan(self, action: HVACAction):
+        """Detiene el ventilador de forma segura y actualiza el estado interno."""
+        self._is_running = False
+        self._active_direction = None
+        self._current_speed = 0
+        self._current_direction = "off"
+        self._hvac_action = action
+        await self.hass.services.async_call(
+            "fan", "turn_off", {"entity_id": self._fan_id}
+        )
 
     async def _async_control_fan(self):
         entry_data = self.hass.data[DOMAIN][self._entry.entry_id]
         hysteresis = entry_data.get("hysteresis", 0.3)
 
         if self._hvac_mode == HVACMode.OFF or self._current_feels_like is None:
-            self._is_running = False
-            self._current_speed = 0
-            self._current_direction = "off"
-            await self.hass.services.async_call(
-                "fan", "turn_off", {"entity_id": self._fan_id}
-            )
+            await self._async_stop_fan(HVACAction.OFF)
             return
 
-        if self._hvac_mode == HVACMode.COOL:
-            diff = self._current_feels_like - self._target_temp
-            direction = "forward"
-        else:
-            diff = self._target_temp - self._current_feels_like
-            direction = "reverse"
+        # Exceso por encima del límite superior (> 0) o déficit por debajo del inferior (> 0)
+        over_high = round(self._current_feels_like - self._target_temp_high, 2)
+        under_low = round(self._target_temp_low - self._current_feels_like, 2)
 
         if not self._is_running:
-            if diff < hysteresis:
-                self._current_speed = 0
-                self._current_direction = "off"
-                await self.hass.services.async_call(
-                    "fan", "turn_off", {"entity_id": self._fan_id}
-                )
-                return
-            self._is_running = True
-        else:
-            if diff <= 0:
-                self._is_running = False
-                self._current_speed = 0
-                self._current_direction = "off"
-                await self.hass.services.async_call(
-                    "fan", "turn_off", {"entity_id": self._fan_id}
-                )
+            # En reposo: arranca si supera alguno de los dos límites + histéresis
+            if over_high >= hysteresis:
+                direction = "forward"
+                active_action = HVACAction.COOLING
+                diff = over_high
+            elif under_low >= hysteresis:
+                direction = "reverse"
+                active_action = HVACAction.HEATING
+                diff = under_low
+            else:
+                await self._async_stop_fan(HVACAction.IDLE)
                 return
 
-        speed = max(1, min(6, math.ceil(diff / 0.5)))
+            self._is_running = True
+            self._active_direction = direction
+        else:
+            # En marcha: mantiene el sentido hasta volver dentro del rango de confort
+            if self._active_direction == "forward":
+                if over_high <= 0:
+                    await self._async_stop_fan(HVACAction.IDLE)
+                    return
+                direction = "forward"
+                active_action = HVACAction.COOLING
+                diff = over_high
+            else:
+                if under_low <= 0:
+                    await self._async_stop_fan(HVACAction.IDLE)
+                    return
+                direction = "reverse"
+                active_action = HVACAction.HEATING
+                diff = under_low
+
+        if direction == "reverse":
+            # En giro inverso (invierno): velocidad suave (1 normalmente, máximo 2)
+            speed = min(2, max(1, math.ceil(diff / 0.5)))
+        else:
+            # En giro normal (verano): escala progresiva completa de 1 a 6
+            speed = max(1, min(6, math.ceil(diff / 0.5)))
 
         if self._preset_mode == PRESET_SLEEP:
             max_night = entry_data.get("night_max_speed", 2)
             speed = min(speed, max_night)
 
+        # Detener antes de invertir el giro si cambia directamente de extremo
+        if self._current_direction not in ("off", direction):
+            await self.hass.services.async_call(
+                "fan", "turn_off", {"entity_id": self._fan_id}
+            )
+
         self._current_speed = speed
         self._current_direction = direction
+        self._hvac_action = active_action
         percentage = round((speed / 6) * 100)
 
         await self.hass.services.async_call(

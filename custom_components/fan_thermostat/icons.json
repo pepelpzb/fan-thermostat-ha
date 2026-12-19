@@ -27,7 +27,7 @@
       "timer": {
         "default": "mdi:timer-outline",
         "state": {
-          "Off": "mdi:timer-off-outline"
+          "off": "mdi:timer-off-outline"
         }
       }
     }

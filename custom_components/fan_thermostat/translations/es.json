@@ -2,33 +2,48 @@
   "config": {
     "step": {
       "user": {
-        "title": "Configurar Termostato de Ventilador",
-        "description": "Selecciona el ventilador de 6 velocidades y los 3 sensores para calcular la sensación térmica.",
+        "title": "Configurar Termostato Ventilador",
+        "description": "Selecciona el ventilador de 6 velocidades y los sensores para calcular la sensación térmica.",
         "data": {
           "name": "Nombre del termostato",
-          "fan_entity_id": "Ventilador (6 velocidades y giro reversible)",
-          "temp_sensor_entity_id": "Sensor de temperatura interior",
-          "humidity_sensor_entity_id": "Sensor de humedad interior",
-          "aqi_sensor_entity_id": "Sensor de calidad del aire exterior (PM2.5)"
+          "fan_entity": "Ventilador",
+          "temp_sensor": "Sensor de temperatura interior",
+          "humidity_sensor": "Sensor de humedad interior",
+          "aqi_sensor": "Sensor de calidad del aire (PM2.5)"
         }
       }
+    },
+    "abort": {
+      "already_configured": "Este ventilador ya está configurado."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Modificar entidades del Termostato",
-        "description": "Actualiza el ventilador o los sensores asociados a este termostato.",
+        "title": "Reconfigurar Termostato Ventilador",
+        "description": "Modifica el ventilador o los sensores asociados a este termostato.",
         "data": {
-          "fan_entity_id": "Ventilador (6 velocidades y giro reversible)",
-          "temp_sensor_entity_id": "Sensor de temperatura interior",
-          "humidity_sensor_entity_id": "Sensor de humedad interior",
-          "aqi_sensor_entity_id": "Sensor de calidad del aire exterior (PM2.5)"
+          "fan_entity": "Ventilador",
+          "temp_sensor": "Sensor de temperatura interior",
+          "humidity_sensor": "Sensor de humedad interior",
+          "aqi_sensor": "Sensor de calidad del aire (PM2.5)"
         }
       }
     }
   },
   "entity": {
+    "climate": {
+      "fan_thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "none": "Normal",
+              "sleep": "Noche"
+            }
+          }
+        }
+      }
+    },
     "sensor": {
       "feels_like": {
         "name": "Sensación térmica"
@@ -36,7 +51,7 @@
     },
     "number": {
       "night_max_speed": {
-        "name": "Límite velocidad modo noche"
+        "name": "Velocidad máxima noche"
       },
       "hysteresis": {
         "name": "Histéresis"
@@ -44,7 +59,13 @@
     },
     "select": {
       "timer": {
-        "name": "Temporizador de apagado"
+        "name": "Temporizador",
+        "state": {
+          "off": "Apagado",
+          "1h": "1 hora",
+          "2h": "2 horas",
+          "4h": "4 horas"
+        }
       }
     }
   }

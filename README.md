@@ -3,22 +3,22 @@
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![GitHub Release](https://img.shields.io/github/v/release/pepelpzb/fan-thermostat-ha)](https://github.com/pepelpzb/fan-thermostat-ha/releases)
 
-
-Integración personalizada para Home Assistant que convierte cualquier ventilador de techo reversible de **6 velocidades** en un termostato climático inteligente basado en la **sensación térmica real** calculada (temperatura interior, humedad interior y PM2.5 exterior).
+Integración personalizada para **Home Assistant** que convierte cualquier ventilador de **6 velocidades** con inversión de giro en un termostato inteligente basado en la **sensación térmica real** de la habitación y un **rango de confort configurable**.
 
 ---
 
 ## ✨ Características principales
 
 * **Cálculo avanzado de sensación térmica**: Combina temperatura interior, humedad relativa (punto de rocío) y concentración de partículas \(PM_{2.5}\) para reflejar el confort real.
-* **Regulación automática de 6 velocidades**: Ajusta progresivamente el porcentaje del ventilador (pasos del `1` al `6`) en función de la diferencia entre la sensación térmica actual y la temperatura objetivo.
-* **Modo Verano e Invierno (`cool` / `heat`)**:
-  * **Refrigeración (`cool`)**: Giro hacia adelante (`forward`) para proyectar aire fresco hacia abajo.
-  * **Calefacción (`heat`)**: Giro inverso (`reverse`) para recircular el aire caliente acumulado en el techo sin generar corriente directa.
+* **Control por rango de temperatura (`mínima` – `máxima`)**:
+  * **Dentro del rango**: Zona de confort neutra; el ventilador permanece detenido en espera (`idle`).
+  * **Por encima de la temperatura máxima (Verano)**: Activa el giro hacia adelante (`forward`) regulando de forma progresiva entre **velocidad 1 y 6** para refrescar.
+  * **Por debajo de la temperatura mínima (Invierno)**: Activa el giro inverso (`reverse`) a **velocidad suave (1, máximo 2)** para recircular el aire cálido acumulado en el techo sin generar corrientes frías.
+* **Dos modos de operación (`off` / `auto`)**: Simplifica el control a encendido automático o apagado completo.
 * **Modo Noche (`sleep`)**: Limita la velocidad máxima permitida durante el descanso mediante una entidad numérica configurable (`1` a `6`).
-* **Histéresis ajustable**: Controla el margen térmico de arranque (`0.1 °C` a `2.0 °C`) para evitar encendidos y apagados constantes.
-* **Temporizador integrado**: Permite programar el apagado automático del termostato directamente desde la tarjeta o dispositivo.
-* **Persistencia tras reinicios**: Guarda y restaura el modo HVAC activo, la temperatura objetivo, la histéresis, el límite nocturno y el temporizador tras reiniciar Home Assistant.
+* **Histéresis y protección de giro**: Evita arranques continuos alrededor de los límites (`0.1 °C` a `2.0 °C`) y detiene el motor antes de invertir el sentido de giro.
+* **Temporizador integrado**: Permite programar el apagado automático del termostato (**Apagado**, **1 h**, **2 h** o **4 h**).
+* **Reconfiguración y persistencia**: Permite cambiar el ventilador o los sensores en cualquier momento desde **Configurar**, y conserva todos los ajustes tras reiniciar Home Assistant.
 
 ---
 
@@ -70,6 +70,7 @@ Para configurar la integración necesitarás disponer en Home Assistant de:
 2. Pulsa en **+ Añadir integración** en la esquina inferior derecha.
 3. Busca **Termostato Ventilador** y selecciónalo.
 4. Completa el asistente eligiendo un nombre y asociando tu ventilador y los tres sensores correspondientes.
+5. Si necesitas cambiar alguna entidad más adelante, pulsa en **Configurar** dentro de la tarjeta de la integración.
 
 ---
 
@@ -79,43 +80,78 @@ Al completar la configuración se creará un dispositivo con las siguientes enti
 
 | Entidad | Tipo | Descripción |
 | :--- | :--- | :--- |
-| **Termostato** | `climate` | Control principal de temperatura objetivo, modo (`off`, `cool`, `heat`) y preajuste (`none`, `sleep`). |
+| **Termostato** | `climate` | Control principal con selector de rango (`mínima` y `máxima`), modo (`off`, `auto`) y preajuste (`none`, `sleep`). |
 | **Sensación térmica** | `sensor` | Valor calculado en tiempo real ($^\circ\text{C}$) usado como referencia del termostato. |
 | **Velocidad máxima noche** | `number` | Límite superior de velocidad (`1`–`6`) cuando el preajuste **Noche** está activo. |
-| **Histéresis** | `number` | Diferencia mínima de temperatura ($0.1\,^\circ\text{C}$ – $2.0\,^\circ\text{C}$) necesaria para arrancar el ventilador. |
-| **Temporizador** | `select` | Selector de apagado automático programado. |
+| **Histéresis** | `number` | Margen térmico ($0.1\,^\circ\text{C}$ – $2.0\,^\circ\text{C}$) necesario fuera del rango para arrancar el ventilador. |
+| **Temporizador** | `select` | Selector de apagado automático (`Apagado`, `1 hora`, `2 horas`, `4 horas`). |
 
 ---
 
-## 🖥️ Tarjetas para el Panel (Lovelace)
+## 🖥️ Ejemplo de tarjeta para Lovelace
+
+### Opción 1: Tarjetas nativas de Home Assistant (Sin dependencias)
+
+Esta configuración utiliza el dial doble oficial para ajustar el rango de temperatura (`mínima` y `máxima`), los botones de modo (`Apagado` / `Automático`), el preajuste (`Normal` / `Noche`) y los controles auxiliares:
 
 ```yaml
 type: vertical-stack
 cards:
   - type: thermostat
     entity: climate.termostato_ventilador
+    name: Termostato Ventilador
     features:
       - type: climate-hvac-modes
         hvac_modes:
-          - 'off'
-          - cool
-          - heat
+          - "off"
+          - auto
       - type: climate-preset-modes
         preset_modes:
           - none
           - sleep
   - type: entities
+    show_header_toggle: false
     entities:
       - entity: sensor.termostato_ventilador_sensacion_termica
-        name: Sensación térmica
-      - entity: number.termostato_ventilador_limite_velocidad_modo_noche
-        name: Velocidad máx. noche (1-6)
+        name: Sensación térmica actual
+      - entity: select.termostato_ventilador_temporizador
+        name: Apagado automático
+      - entity: number.termostato_ventilador_velocidad_maxima_noche
+        name: Velocidad máx. noche
       - entity: number.termostato_ventilador_histeresis
         name: Histéresis
-      - entity: select.termostato_ventilador_temporizador_de_apagado
-        name: Apagado automático
 ```
 
+### Opción 2: Diseño compacto con Mushroom Cards
+
+Si utilizas [Mushroom Cards](https://github.com/piitaya/lovelace-mushroom) en tu panel:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: custom:mushroom-climate-card
+    entity: climate.termostato_ventilador
+    name: Termostato Ventilador
+    show_temperature_control: true
+    hvac_modes:
+      - "off"
+      - auto
+    collapsible_controls: false
+  - type: custom:mushroom-chips-card
+    alignment: center
+    chips:
+      - type: entity
+        entity: sensor.termostato_ventilador_sensacion_termica
+        icon_color: orange
+      - type: entity
+        entity: select.termostato_ventilador_temporizador
+        icon_color: blue
+      - type: entity
+        entity: number.termostato_ventilador_velocidad_maxima_noche
+        icon_color: indigo
+```
+
+> **Nota:** Sustituye `termostato_ventilador` en los identificadores de entidad (`entity`) si elegiste un nombre distinto durante el asistente de configuración.
 
 ---
 

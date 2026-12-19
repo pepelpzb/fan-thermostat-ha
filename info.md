@@ -1,18 +1,18 @@
 # 🌀 Termostato Ventilador (Sensación Térmica)
 
-Controla un ventilador de techo o de pie de **6 velocidades** (con modo verano/invierno) como un termostato inteligente en **Home Assistant**, regulando automáticamente su velocidad y sentido de giro según la **sensación térmica real** de la estancia.
+Controla un ventilador de techo o de pie de **6 velocidades** con inversión de giro como un termostato inteligente en **Home Assistant**, regulando automáticamente su velocidad y sentido de giro según la **sensación térmica real** y un **rango de temperatura configurable**.
 
 ## ✨ Características principales
 
 * **Cálculo de sensación térmica**: Combina temperatura interior, humedad relativa y partículas en suspensión ($PM_{2.5}$) para ajustar el confort térmico real.
-* **Control automático de 6 velocidades**: Adapta de forma progresiva la velocidad del ventilador (`1` a `6`) según la diferencia entre la sensación térmica y la temperatura objetivo.
-* **Modo Verano e Invierno (`cool` / `heat`)**:
-  * **Refrigeración (`cool`)**: Giro hacia adelante (`forward`) para generar brisa descendente.
-  * **Calefacción (`heat`)**: Giro inverso (`reverse`) para redistribuir el aire cálido acumulado en el techo.
-* **Modo Noche (`sleep`)**: Limita la velocidad máxima del ventilador durante el descanso mediante un control deslizante configurable (`1` a `6`).
-* **Histéresis configurable**: Evita encendidos y apagados continuos alrededor de la temperatura objetivo (`0.1 °C` a `2.0 °C`).
-* **Temporizador de apagado automático**: Programa el apagado del termostato desde la propia interfaz.
-* **Persistencia tras reinicios**: Conserva el modo activo, la temperatura objetivo, la histéresis y la velocidad máxima nocturna al reiniciar Home Assistant.
+* **Control por rango (`mínima` – `máxima`)**:
+  * **Dentro del rango**: El ventilador permanece en espera (`idle`).
+  * **Por encima de la máxima (Verano)**: Giro normal (`forward`) progresivo de **velocidad 1 a 6** para refrescar.
+  * **Por debajo de la mínima (Invierno)**: Giro inverso (`reverse`) suave a **velocidad 1 (máximo 2)** para redistribuir el aire cálido del techo sin corrientes frías.
+* **Dos modos (`off` y `auto`)**: Control sencillo entre apagado y funcionamiento automático.
+* **Modo Noche (`sleep`)**: Limita la velocidad máxima del ventilador durante el descanso (`1` a `6`).
+* **Histéresis y protección de motor**: Evita arranques continuos (`0.1 °C` a `2.0 °C`) y detiene el giro antes de invertir la dirección.
+* **Temporizador y persistencia**: Apagado programado (`Apagado`, `1 h`, `2 h`, `4 h`), reconfiguración desde la interfaz y conservación de ajustes tras reinicios.
 
 ## 📋 Requisitos
 

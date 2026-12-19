@@ -19,12 +19,13 @@ DEFAULT_NAME = "Termostato Ventilador"
 PRESET_NONE = "none"
 PRESET_SLEEP = "sleep"
 
-TIMER_OPTIONS = ["Off", "1 hora", "2 horas", "4 horas"]
+TIMER_OPTIONS = ["off", "1 hora", "2 horas", "4 horas"]
 TIMER_MAP = {
-    "Off": 0,
+    "off": 0,
     "1 hora": 1,
     "2 horas": 2,
     "4 horas": 4,
 }
 
 SIGNAL_UPDATE = f"{DOMAIN}_update"
+
