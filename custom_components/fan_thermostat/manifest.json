@@ -1,0 +1,12 @@
+{
+  "domain": "fan_thermostat",
+  "name": "Termostato Inteligente para Ventilador",
+  "codeowners": ["@pepelpzb"],
+  "config_flow": true,
+  "dependencies": ["fan", "sensor"],
+  "documentation": "https://github.com/pepelpzb/fan-thermostat-ha",
+  "integration_type": "device",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/pepelpzb/fan-thermostat-ha/issues",
+  "version": "1.0.0"
+}

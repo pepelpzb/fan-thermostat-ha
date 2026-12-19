@@ -1,0 +1,51 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurar Termostato de Ventilador",
+        "description": "Selecciona el ventilador de 6 velocidades y los 3 sensores para calcular la sensación térmica.",
+        "data": {
+          "name": "Nombre del termostato",
+          "fan_entity_id": "Ventilador (6 velocidades y giro reversible)",
+          "temp_sensor_entity_id": "Sensor de temperatura interior",
+          "humidity_sensor_entity_id": "Sensor de humedad interior",
+          "aqi_sensor_entity_id": "Sensor de calidad del aire exterior (PM2.5)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Modificar entidades del Termostato",
+        "description": "Actualiza el ventilador o los sensores asociados a este termostato.",
+        "data": {
+          "fan_entity_id": "Ventilador (6 velocidades y giro reversible)",
+          "temp_sensor_entity_id": "Sensor de temperatura interior",
+          "humidity_sensor_entity_id": "Sensor de humedad interior",
+          "aqi_sensor_entity_id": "Sensor de calidad del aire exterior (PM2.5)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "feels_like": {
+        "name": "Sensación térmica"
+      }
+    },
+    "number": {
+      "night_max_speed": {
+        "name": "Límite velocidad modo noche"
+      },
+      "hysteresis": {
+        "name": "Histéresis"
+      }
+    },
+    "select": {
+      "timer": {
+        "name": "Temporizador de apagado"
+      }
+    }
+  }
+}

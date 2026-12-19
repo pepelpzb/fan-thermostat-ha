@@ -1,0 +1,35 @@
+{
+  "entity": {
+    "climate": {
+      "fan_thermostat": {
+        "default": "mdi:fan-auto",
+        "state": {
+          "off": "mdi:fan-off",
+          "cool": "mdi:snowflake",
+          "heat": "mdi:sun-thermometer"
+        }
+      }
+    },
+    "sensor": {
+      "feels_like": {
+        "default": "mdi:thermometer-lines"
+      }
+    },
+    "number": {
+      "night_max_speed": {
+        "default": "mdi:weather-night"
+      },
+      "hysteresis": {
+        "default": "mdi:arrow-expand-vertical"
+      }
+    },
+    "select": {
+      "timer": {
+        "default": "mdi:timer-outline",
+        "state": {
+          "Off": "mdi:timer-off-outline"
+        }
+      }
+    }
+  }
+}
