@@ -1,5 +1,6 @@
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
@@ -10,29 +11,51 @@ from .const import (
     CONF_HUMIDITY_SENSOR,
     CONF_AQI_SENSOR,
     CONF_NAME,
+    DEFAULT_NAME,
 )
+
 
 def _build_schema(defaults: dict, include_name: bool = True) -> vol.Schema:
     """Construye el formulario reutilizable para configuración inicial y opciones."""
     fields = {}
     if include_name:
-        fields[vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, "Termostato Ventilador"))] = str
+        fields[
+            vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, DEFAULT_NAME))
+        ] = str
 
     fields.update(
         {
-            vol.Required(CONF_FAN, default=defaults.get(CONF_FAN)): selector.EntitySelector(
+            vol.Required(
+                CONF_FAN, default=defaults.get(CONF_FAN)
+            ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="fan")
             ),
-            vol.Required(CONF_TEMP_SENSOR, default=defaults.get(CONF_TEMP_SENSOR)): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor", device_class="temperature")
+            vol.Required(
+                CONF_TEMP_SENSOR, default=defaults.get(CONF_TEMP_SENSOR)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(
+                    domain="sensor",
+                    device_class=SensorDeviceClass.TEMPERATURE,
+                )
             ),
             vol.Required(
                 CONF_HUMIDITY_SENSOR, default=defaults.get(CONF_HUMIDITY_SENSOR)
             ): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor", device_class="humidity")
+                selector.EntitySelectorConfig(
+                    domain="sensor",
+                    device_class=SensorDeviceClass.HUMIDITY,
+                )
             ),
-            vol.Required(CONF_AQI_SENSOR, default=defaults.get(CONF_AQI_SENSOR)): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor")
+            vol.Required(
+                CONF_AQI_SENSOR, default=defaults.get(CONF_AQI_SENSOR)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(
+                    domain="sensor",
+                    device_class=[
+                        SensorDeviceClass.PM25,
+                        SensorDeviceClass.AQI,
+                    ],
+                )
             ),
         }
     )
