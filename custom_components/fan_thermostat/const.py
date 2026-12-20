@@ -13,6 +13,11 @@ CONF_FAN = "fan_entity_id"
 CONF_TEMP_SENSOR = "temp_sensor_entity_id"
 CONF_HUMIDITY_SENSOR = "humidity_sensor_entity_id"
 CONF_AQI_SENSOR = "aqi_sensor_entity_id"
+CONF_MIN_TEMP = "min_temp"
+CONF_MAX_TEMP = "max_temp"
+
+DEFAULT_MIN_TEMP = 15.0
+DEFAULT_MAX_TEMP = 35.0
 
 DEFAULT_NAME = "Termostato Ventilador"
 

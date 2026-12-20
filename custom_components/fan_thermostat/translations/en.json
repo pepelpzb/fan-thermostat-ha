@@ -3,15 +3,20 @@
     "step": {
       "user": {
         "title": "Configure Fan Thermostat",
-        "description": "Select the 6-speed fan and sensors to calculate the feels-like temperature.",
+        "description": "Select the 6-speed fan, sensors, and thermostat dial limits.",
         "data": {
           "name": "Thermostat name",
           "fan_entity": "Fan",
           "temp_sensor": "Indoor temperature sensor",
           "humidity_sensor": "Indoor humidity sensor",
-          "aqi_sensor": "Air quality sensor (PM2.5)"
+          "aqi_sensor": "Air quality sensor (PM2.5)",
+          "min_temp": "Minimum thermostat temperature",
+          "max_temp": "Maximum thermostat temperature"
         }
       }
+    },
+    "error": {
+      "min_max_error": "Minimum temperature must be lower than maximum temperature."
     },
     "abort": {
       "already_configured": "This fan is already configured."
@@ -21,14 +26,19 @@
     "step": {
       "init": {
         "title": "Reconfigure Fan Thermostat",
-        "description": "Update the fan or sensors linked to this thermostat.",
+        "description": "Update the fan, sensors, or thermostat dial limits.",
         "data": {
           "fan_entity": "Fan",
           "temp_sensor": "Indoor temperature sensor",
           "humidity_sensor": "Indoor humidity sensor",
-          "aqi_sensor": "Air quality sensor (PM2.5)"
+          "aqi_sensor": "Air quality sensor (PM2.5)",
+          "min_temp": "Minimum thermostat temperature",
+          "max_temp": "Maximum thermostat temperature"
         }
       }
+    },
+    "error": {
+      "min_max_error": "Minimum temperature must be lower than maximum temperature."
     }
   },
   "entity": {
@@ -47,6 +57,12 @@
     "sensor": {
       "feels_like": {
         "name": "Feels-like temperature"
+      },
+      "indoor_temperature": {
+        "name": "Indoor temperature"
+      },
+      "indoor_humidity": {
+        "name": "Indoor humidity"
       }
     },
     "number": {

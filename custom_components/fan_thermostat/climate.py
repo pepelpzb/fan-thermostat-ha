@@ -29,6 +29,10 @@ from .const import (
     CONF_HUMIDITY_SENSOR,
     CONF_AQI_SENSOR,
     CONF_NAME,
+    CONF_MIN_TEMP,
+    CONF_MAX_TEMP,
+    DEFAULT_MIN_TEMP,
+    DEFAULT_MAX_TEMP,
     PRESET_NONE,
     PRESET_SLEEP,
     SIGNAL_UPDATE,
@@ -68,13 +72,15 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         self._hum_id = conf[CONF_HUMIDITY_SENSOR]
         self._aqi_id = conf[CONF_AQI_SENSOR]
 
+        self._min_temp = float(conf.get(CONF_MIN_TEMP, DEFAULT_MIN_TEMP))
+        self._max_temp = float(conf.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
+
         self._hvac_mode = HVACMode.OFF
         self._hvac_action = HVACAction.OFF
         self._preset_mode = PRESET_NONE
 
-        # Rango de confort por defecto: entre 21.0 °C y 25.0 °C
-        self._target_temp_low = 21.0
-        self._target_temp_high = 25.0
+        self._target_temp_low = max(self._min_temp, min(21.0, self._max_temp))
+        self._target_temp_high = max(self._min_temp, min(25.0, self._max_temp))
 
         self._current_feels_like = None
         self._is_running = False
@@ -90,8 +96,15 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         return UnitOfTemperature.CELSIUS
 
     @property
+    def min_temp(self) -> float:
+        return self._min_temp
+
+    @property
+    def max_temp(self) -> float:
+        return self._max_temp
+
+    @property
     def hvac_modes(self):
-        """Solo dos posiciones: Apagado y Automático."""
         return [HVACMode.OFF, HVACMode.AUTO]
 
     @property
@@ -112,7 +125,6 @@ class FanThermostat(ClimateEntity, RestoreEntity):
 
     @property
     def supported_features(self):
-        """Habilita el selector doble de rango de temperatura (mínima y máxima)."""
         return (
             ClimateEntityFeature.TARGET_TEMPERATURE_RANGE
             | ClimateEntityFeature.PRESET_MODE
@@ -125,13 +137,15 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         return self._current_feels_like
 
     @property
+    def current_humidity(self):
+        return self._last_hum
+
+    @property
     def target_temperature_low(self):
-        """Límite inferior del rango (por debajo invierte el giro para calentar)."""
         return self._target_temp_low
 
     @property
     def target_temperature_high(self):
-        """Límite superior del rango (por encima gira normal para refrescar)."""
         return self._target_temp_high
 
     @property
@@ -147,6 +161,7 @@ class FanThermostat(ClimateEntity, RestoreEntity):
             "fan_direction": self._current_direction,
             "indoor_temperature": self._last_temp,
             "indoor_humidity": self._last_hum,
+            "feels_like_temperature": self._current_feels_like,
             "outdoor_pm25": self._last_pm25,
             "hysteresis": entry_data.get("hysteresis", 0.3),
             "timer_ends_at": timer_end.isoformat() if timer_end else None,
@@ -162,9 +177,12 @@ class FanThermostat(ClimateEntity, RestoreEntity):
                 self._hvac_mode = HVACMode.AUTO
 
             if (low := last_state.attributes.get(ATTR_TARGET_TEMP_LOW)) is not None:
-                self._target_temp_low = float(low)
+                self._target_temp_low = max(self._min_temp, min(float(low), self._max_temp))
             if (high := last_state.attributes.get(ATTR_TARGET_TEMP_HIGH)) is not None:
-                self._target_temp_high = float(high)
+                self._target_temp_high = max(self._min_temp, min(float(high), self._max_temp))
+            if self._target_temp_low > self._target_temp_high:
+                self._target_temp_low = self._target_temp_high
+
             if (preset := last_state.attributes.get("preset_mode")) in (PRESET_NONE, PRESET_SLEEP):
                 self._preset_mode = preset
 
@@ -209,24 +227,48 @@ class FanThermostat(ClimateEntity, RestoreEntity):
             await self.async_set_hvac_mode(HVACMode.OFF)
 
     def _calculate_feels_like(self):
-        """Calcula sensación térmica combinando temperatura, humedad y PM2.5 (µg/m³)."""
+        """Calcula sensación térmica con el algoritmo completo de la NOAA + ajuste suave PM2.5."""
         temp_state = self.hass.states.get(self._temp_id)
         hum_state = self.hass.states.get(self._hum_id)
         pm25_state = self.hass.states.get(self._aqi_id)
+        entry_data = self.hass.data[DOMAIN][self._entry.entry_id]
 
         try:
-            t = float(temp_state.state)
-            h = float(hum_state.state)
-            self._last_temp = t
-            self._last_hum = h
+            t_c = float(temp_state.state)
+            rh = max(0.0, min(100.0, float(hum_state.state)))
+            self._last_temp = round(t_c, 1)
+            self._last_hum = round(rh, 1)
         except (ValueError, TypeError, AttributeError):
             return
 
-        dew_point = t - ((100 - h) / 5.0)
-        feels_like = t + 0.5555 * (
-            6.11 * math.exp(5417.7530 * ((1 / 273.16) - (1 / (273.15 + dew_point)))) - 10
-        )
+        # 1. Conversión a Fahrenheit y fórmula rápida de Steadman (NOAA Paso 1)
+        t_f = (t_c * 9.0 / 5.0) + 32.0
+        hi_f = 0.5 * (t_f + 61.0 + ((t_f - 68.0) * 1.2) + (rh * 0.094))
 
+        # 2. Si el promedio >= 80 °F (26.7 °C), aplicar regresión de Rothfusz + ajustes (NOAA Paso 2)
+        if (hi_f + t_f) / 2.0 >= 80.0:
+            hi_f = (
+                -42.379
+                + (2.04901523 * t_f)
+                + (10.14333127 * rh)
+                - (0.22475541 * t_f * rh)
+                - (0.00683783 * t_f * t_f)
+                - (0.05481717 * rh * rh)
+                + (0.00122874 * t_f * t_f * rh)
+                + (0.00085282 * t_f * rh * rh)
+                - (0.00000199 * t_f * t_f * rh * rh)
+            )
+
+            # Ajuste NOAA por aire muy seco y calor intenso
+            if rh < 13.0 and 80.0 <= t_f <= 112.0:
+                hi_f -= ((13.0 - rh) / 4.0) * math.sqrt((17.0 - abs(t_f - 95.0)) / 17.0)
+            # Ajuste NOAA por humedad extrema
+            elif rh > 85.0 and 80.0 <= t_f <= 87.0:
+                hi_f += ((rh - 85.0) / 10.0) * ((87.0 - t_f) / 5.0)
+
+        feels_like = (hi_f - 32.0) * 5.0 / 9.0
+
+        # 3. Impacto suave por calidad del aire exterior (PM2.5 > 15 µg/m³)
         try:
             pm25 = float(pm25_state.state)
             self._last_pm25 = pm25
@@ -236,7 +278,10 @@ class FanThermostat(ClimateEntity, RestoreEntity):
             self._last_pm25 = None
 
         self._current_feels_like = round(feels_like, 1)
-        self.hass.data[DOMAIN][self._entry.entry_id]["feels_like"] = self._current_feels_like
+
+        entry_data["feels_like"] = self._current_feels_like
+        entry_data["indoor_temp"] = self._last_temp
+        entry_data["indoor_hum"] = self._last_hum
         async_dispatcher_send(self.hass, f"{SIGNAL_UPDATE}_sensor_{self._entry.entry_id}")
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode):
@@ -252,16 +297,14 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         self.async_write_ha_state()
 
     async def async_set_temperature(self, **kwargs):
-        """Actualiza los límites inferior y superior del rango de temperatura."""
         low = kwargs.get(ATTR_TARGET_TEMP_LOW)
         high = kwargs.get(ATTR_TARGET_TEMP_HIGH)
 
         if low is not None:
-            self._target_temp_low = float(low)
+            self._target_temp_low = max(self._min_temp, min(float(low), self._max_temp))
         if high is not None:
-            self._target_temp_high = float(high)
+            self._target_temp_high = max(self._min_temp, min(float(high), self._max_temp))
 
-        # Garantizar que el límite inferior nunca supere al superior
         if self._target_temp_low > self._target_temp_high:
             if low is not None:
                 self._target_temp_high = self._target_temp_low
@@ -272,7 +315,6 @@ class FanThermostat(ClimateEntity, RestoreEntity):
         self.async_write_ha_state()
 
     async def _async_stop_fan(self, action: HVACAction):
-        """Detiene el ventilador de forma segura y actualiza el estado interno."""
         self._is_running = False
         self._active_direction = None
         self._current_speed = 0
@@ -290,12 +332,10 @@ class FanThermostat(ClimateEntity, RestoreEntity):
             await self._async_stop_fan(HVACAction.OFF)
             return
 
-        # Exceso por encima del límite superior (> 0) o déficit por debajo del inferior (> 0)
         over_high = round(self._current_feels_like - self._target_temp_high, 2)
         under_low = round(self._target_temp_low - self._current_feels_like, 2)
 
         if not self._is_running:
-            # En reposo: arranca si supera alguno de los dos límites + histéresis
             if over_high >= hysteresis:
                 direction = "forward"
                 active_action = HVACAction.COOLING
@@ -311,7 +351,6 @@ class FanThermostat(ClimateEntity, RestoreEntity):
             self._is_running = True
             self._active_direction = direction
         else:
-            # En marcha: mantiene el sentido hasta volver dentro del rango de confort
             if self._active_direction == "forward":
                 if over_high <= 0:
                     await self._async_stop_fan(HVACAction.IDLE)
@@ -328,17 +367,14 @@ class FanThermostat(ClimateEntity, RestoreEntity):
                 diff = under_low
 
         if direction == "reverse":
-            # En giro inverso (invierno): velocidad suave (1 normalmente, máximo 2)
             speed = min(2, max(1, math.ceil(diff / 0.5)))
         else:
-            # En giro normal (verano): escala progresiva completa de 1 a 6
             speed = max(1, min(6, math.ceil(diff / 0.5)))
 
         if self._preset_mode == PRESET_SLEEP:
             max_night = entry_data.get("night_max_speed", 2)
             speed = min(speed, max_night)
 
-        # Detener antes de invertir el giro si cambia directamente de extremo
         if self._current_direction not in ("off", direction):
             await self.hass.services.async_call(
                 "fan", "turn_off", {"entity_id": self._fan_id}

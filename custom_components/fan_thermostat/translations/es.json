@@ -3,15 +3,20 @@
     "step": {
       "user": {
         "title": "Configurar Termostato Ventilador",
-        "description": "Selecciona el ventilador de 6 velocidades y los sensores para calcular la sensación térmica.",
+        "description": "Selecciona el ventilador de 6 velocidades, los sensores y los límites del termostato.",
         "data": {
           "name": "Nombre del termostato",
           "fan_entity": "Ventilador",
           "temp_sensor": "Sensor de temperatura interior",
           "humidity_sensor": "Sensor de humedad interior",
-          "aqi_sensor": "Sensor de calidad del aire (PM2.5)"
+          "aqi_sensor": "Sensor de calidad del aire (PM2.5)",
+          "min_temp": "Temperatura mínima del termostato",
+          "max_temp": "Temperatura máxima del termostato"
         }
       }
+    },
+    "error": {
+      "min_max_error": "La temperatura mínima debe ser menor que la máxima."
     },
     "abort": {
       "already_configured": "Este ventilador ya está configurado."
@@ -21,14 +26,19 @@
     "step": {
       "init": {
         "title": "Reconfigurar Termostato Ventilador",
-        "description": "Modifica el ventilador o los sensores asociados a este termostato.",
+        "description": "Modifica el ventilador, los sensores o los límites del dial.",
         "data": {
           "fan_entity": "Ventilador",
           "temp_sensor": "Sensor de temperatura interior",
           "humidity_sensor": "Sensor de humedad interior",
-          "aqi_sensor": "Sensor de calidad del aire (PM2.5)"
+          "aqi_sensor": "Sensor de calidad del aire (PM2.5)",
+          "min_temp": "Temperatura mínima del termostato",
+          "max_temp": "Temperatura máxima del termostato"
         }
       }
+    },
+    "error": {
+      "min_max_error": "La temperatura mínima debe ser menor que la máxima."
     }
   },
   "entity": {
@@ -47,6 +57,12 @@
     "sensor": {
       "feels_like": {
         "name": "Sensación térmica"
+      },
+      "indoor_temperature": {
+        "name": "Temperatura interior"
+      },
+      "indoor_humidity": {
+        "name": "Humedad interior"
       }
     },
     "number": {

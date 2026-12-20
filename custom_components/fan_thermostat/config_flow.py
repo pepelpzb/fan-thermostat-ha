@@ -11,7 +11,11 @@ from .const import (
     CONF_HUMIDITY_SENSOR,
     CONF_AQI_SENSOR,
     CONF_NAME,
+    CONF_MIN_TEMP,
+    CONF_MAX_TEMP,
     DEFAULT_NAME,
+    DEFAULT_MIN_TEMP,
+    DEFAULT_MAX_TEMP,
 )
 
 
@@ -57,6 +61,16 @@ def _build_schema(defaults: dict, include_name: bool = True) -> vol.Schema:
                     ],
                 )
             ),
+            vol.Required(
+                CONF_MIN_TEMP, default=defaults.get(CONF_MIN_TEMP, DEFAULT_MIN_TEMP)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=5.0, max=25.0, step=0.5, unit_of_measurement="°C", mode=selector.NumberSelectorMode.BOX)
+            ),
+            vol.Required(
+                CONF_MAX_TEMP, default=defaults.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=20.0, max=45.0, step=0.5, unit_of_measurement="°C", mode=selector.NumberSelectorMode.BOX)
+            ),
         }
     )
     return vol.Schema(fields)
@@ -87,8 +101,12 @@ class FanThermostatOptionsFlow(config_entries.OptionsFlow):
         self._config_entry = config_entry
 
     async def async_step_init(self, user_input=None):
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            if user_input[CONF_MIN_TEMP] >= user_input[CONF_MAX_TEMP]:
+                errors["base"] = "min_max_error"
+            else:
+                return self.async_create_entry(title="", data=user_input)
 
         # Combina los datos iniciales con las opciones modificadas previamente
         current_config = {**self._config_entry.data, **self._config_entry.options}
@@ -96,4 +114,5 @@ class FanThermostatOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=_build_schema(current_config, include_name=False),
+            errors=errors,
         )
